@@ -32,6 +32,11 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # 关键：不要让 checkout 把 GITHUB_TOKEN 写进 git 配置。
+          # 它写入的 http.https://github.com/.extraheader 优先级高于
+          # action 用 remote set-url 塞进去的 PAT，会导致推送实际仍用
+          # GITHUB_TOKEN，从而在遇到 workflow 文件变更时被拒绝。
+          persist-credentials: false
 
       - name: Check sync token
         env:
@@ -42,6 +47,12 @@ jobs:
           else
             echo "UPSTREAM_SYNC_TOKEN 已配置，同步将使用该 PAT 推送。"
           fi
+
+      - name: Clear persisted git credentials
+        run: |
+          git config --local --unset-all "http.https://github.com/.extraheader" || true
+          git config --local --unset-all "http.https://github.com/.extraheader.usehttppath" || true
+          echo "已清除本地 git 凭证头，推送将使用 UPSTREAM_SYNC_TOKEN。"
 
       - name: Check breaking update policy
         id: breaking_guard
